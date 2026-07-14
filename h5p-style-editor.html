@@ -50,6 +50,8 @@
   .tc-body{display:none;padding:12px;border-top:1px solid var(--border);background:rgba(0,0,0,.12)}
   .target-card.open .tc-body{display:block}
   .target-card.open .tc-toggle{transform:rotate(90deg)}
+  .target-card.picker-highlight{animation:picker-card-highlight 1.8s ease}
+  @keyframes picker-card-highlight{0%,100%{box-shadow:0 0 0 0 rgba(99,102,241,0)}25%,75%{box-shadow:0 0 0 3px rgba(99,102,241,.75)}}
   .field{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:12px}
   .field label{width:120px;color:var(--muted);flex-shrink:0}
   .field input[type=color]{width:34px;height:30px;border:1px solid var(--border);border-radius:6px;background:none;cursor:pointer;padding:2px}
@@ -78,6 +80,7 @@
   .preview-bar .spacer{flex:1}
   .device-btn{background:var(--panel2);border:1px solid var(--border);color:var(--text);padding:6px 10px;border-radius:6px;cursor:pointer;font-size:11px}
   .device-btn.active{background:var(--accent);border-color:var(--accent)}
+  .picker-btn.active{background:#4f46e5;border-color:#a5b4fc;box-shadow:0 0 0 2px rgba(165,180,252,.25)}
   .preview-frame-wrap{flex:1;overflow:hidden;position:relative;background:#2a2a3e}
   iframe.preview-frame{width:100%;height:100%;border:none;background:#fff}
 
@@ -144,6 +147,7 @@
         (Klassen, IDs, Tags) und deren aktuelle Stile.
         Anschließend können Farben, Schriften und Größen
         bequem per Eingabefelder oder CSS-Formular geändert werden.
+        Mit „🎯 Element auswählen“ können Sie Elemente direkt in der Vorschau anklicken.
       </div>
     </div>
   </aside>
@@ -154,6 +158,7 @@
       <span class="label">Vorschau:</span>
       <span class="filename" id="prevFilename">— keine Datei —</span>
       <span class="spacer"></span>
+      <button class="device-btn picker-btn" id="btnPicker">🎯 Element auswählen</button>
       <button class="device-btn active" data-w="100%">Desktop</button>
       <button class="device-btn" data-w="768">Tablet</button>
       <button class="device-btn" data-w="390">Mobil</button>
@@ -180,6 +185,9 @@ const State = {
   mode: "fields",        // "fields" | "css"
   activeFilter: "all",
   search: "",
+  picker: false,
+  pickerElement: null,
+  pickerTooltip: null,
 };
 
 const PRESETS = {
@@ -332,6 +340,126 @@ function elementToSelector(el){
   return el.tagName.toLowerCase();
 }
 
+function pickerElement(target, doc){
+  if(!target || target.nodeType!==1 || target.closest(".__se-picker-tooltip")) return null;
+  if(["STYLE","SCRIPT","NOSCRIPT"].includes(target.tagName)) return null;
+  return target.closest("html,body,*") || doc.body;
+}
+
+function pickerStyle(doc){
+  if(doc.getElementById("__se-picker-style")) return;
+  const style = doc.createElement("style");
+  style.id = "__se-picker-style";
+  style.textContent = `.__se-hover{outline:2px solid #6366f1!important;background:rgba(99,102,241,.15)!important;cursor:crosshair!important}
+.__se-selected{outline:2px solid #22c55e!important;background:rgba(34,197,94,.18)!important}
+.__se-picker-tooltip{position:fixed;z-index:2147483647;pointer-events:none;background:#111827;color:#e0e7ff;border:1px solid #6366f1;border-radius:4px;padding:3px 6px;font:11px monospace;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.35)}`;
+  (doc.head || doc.documentElement).appendChild(style);
+}
+
+function pickerTooltip(doc, el, selector){
+  if(!State.pickerTooltip){
+    State.pickerTooltip = doc.createElement("div");
+    State.pickerTooltip.className = "__se-picker-tooltip";
+    doc.body.appendChild(State.pickerTooltip);
+  }
+  const rect = el.getBoundingClientRect();
+  State.pickerTooltip.textContent = selector;
+  State.pickerTooltip.style.left = Math.max(4, rect.left) + "px";
+  State.pickerTooltip.style.top = Math.max(4, rect.top - 25) + "px";
+}
+
+function clearPickerHover(){
+  if(State.pickerElement) State.pickerElement.classList.remove("__se-hover");
+  State.pickerElement = null;
+  if(State.pickerTooltip){
+    State.pickerTooltip.remove();
+    State.pickerTooltip = null;
+  }
+}
+
+function detachPicker(doc){
+  clearPickerHover();
+  if(doc && doc.__sePickerHandlers){
+    doc.removeEventListener("mouseover", doc.__sePickerHandlers.over, true);
+    doc.removeEventListener("mouseout", doc.__sePickerHandlers.out, true);
+    doc.removeEventListener("click", doc.__sePickerHandlers.click, true);
+    delete doc.__sePickerHandlers;
+  }
+}
+
+function attachPicker(){
+  const frame = $("preview");
+  const doc = frame.contentDocument;
+  if(!State.picker || !doc || !doc.body) return;
+  detachPicker(doc);
+  pickerStyle(doc);
+  const over = (e)=>{
+    const el = pickerElement(e.target, doc);
+    if(!el) return;
+    if(State.pickerElement && State.pickerElement!==el) State.pickerElement.classList.remove("__se-hover");
+    State.pickerElement = el;
+    el.classList.add("__se-hover");
+    pickerTooltip(doc, el, elementToSelector(el));
+  };
+  const out = (e)=>{
+    const related = pickerElement(e.relatedTarget, doc);
+    if(!related || related!==State.pickerElement){
+      clearPickerHover();
+    }
+  };
+  const click = (e)=>{
+    const el = pickerElement(e.target, doc);
+    if(!el) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const selector = elementToSelector(el);
+    el.classList.add("__se-selected");
+    setTimeout(()=>el.classList.remove("__se-selected"), 700);
+    selectPickerTarget(selector, el);
+  };
+  doc.__sePickerHandlers = {over, out, click};
+  doc.addEventListener("mouseover", over, true);
+  doc.addEventListener("mouseout", out, true);
+  doc.addEventListener("click", click, true);
+}
+
+function selectPickerTarget(selector, el){
+  const frameDoc = $("preview").contentDocument;
+  let target = State.targets.find(t=>t.selector===selector);
+  if(!target){
+    const computed = frameDoc.defaultView.getComputedStyle(el);
+    target = {
+      selector,
+      count: 1,
+      existing: {
+        color: computed.color,
+        backgroundColor: computed.backgroundColor,
+        fontSize: computed.fontSize,
+        fontFamily: computed.fontFamily,
+        fontWeight: computed.fontWeight,
+      },
+    };
+    State.targets.push(target);
+  }
+  State.mode = "fields";
+  State.activeFilter = "all";
+  State.search = "";
+  $("modeFields").classList.add("active");
+  $("modeCss").classList.remove("active");
+  $("searchBox").value = "";
+  renderFilters();
+  renderControls();
+  const card = Array.from($("controlsWrap").querySelectorAll(".target-card"))
+    .find(c=>c.dataset.selector===selector);
+  if(card){
+    card.classList.add("open","picker-highlight");
+    card.scrollIntoView({behavior:"smooth",block:"center"});
+    setTimeout(()=>card.classList.remove("picker-highlight"),1800);
+  }
+  toast("Element ausgewählt: " + selector);
+  setPicker(false);
+}
+
 /* ---------- Filter-Chips ---------- */
 function renderFilters(){
   const cats = {all:"Alle",h5p:"H5P-Klassen",tag:"HTML-Tags",cls:"Klassen",id:"IDs"};
@@ -377,6 +505,7 @@ function renderFieldsMode(wrap){
   list.forEach(t=>{
     const card = document.createElement("div");
     card.className = "target-card";
+    card.dataset.selector = t.selector;
     const hasH5p = t.selector.startsWith(".h5p");
     const head = document.createElement("div");
     head.className = "tc-head";
@@ -581,6 +710,16 @@ function updatePreview(){
   frame.srcdoc = html;
 }
 
+function setPicker(enabled){
+  State.picker = enabled;
+  $("btnPicker").classList.toggle("active", enabled);
+  if(enabled){
+    attachPicker();
+  } else {
+    detachPicker($("preview").contentDocument);
+  }
+}
+
 /* ---------- Download ---------- */
 function downloadHtml(){
   let html = State.originalHtml;
@@ -650,6 +789,11 @@ $("btnReset").addEventListener("click", ()=>{
   toast("Alle Änderungen zurückgesetzt");
 });
 $("btnDownload").addEventListener("click", downloadHtml);
+$("btnPicker").addEventListener("click", ()=>setPicker(!State.picker));
+$("preview").addEventListener("load", ()=>{ if(State.picker) attachPicker(); });
+document.addEventListener("keydown", e=>{
+  if(e.key==="Escape" && State.picker) setPicker(false);
+});
 
 document.querySelectorAll(".device-btn").forEach(b=>{
   b.onclick = ()=>{
