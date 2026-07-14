@@ -384,6 +384,7 @@ function detachPicker(doc){
     doc.removeEventListener("mouseover", doc.__sePickerHandlers.over, true);
     doc.removeEventListener("mouseout", doc.__sePickerHandlers.out, true);
     doc.removeEventListener("click", doc.__sePickerHandlers.click, true);
+    doc.removeEventListener("keydown", doc.__sePickerHandlers.key, true);
     delete doc.__sePickerHandlers;
   }
 }
@@ -418,10 +419,12 @@ function attachPicker(){
     setTimeout(()=>el.classList.remove("__se-selected"), 700);
     selectPickerTarget(selector, el);
   };
-  doc.__sePickerHandlers = {over, out, click};
+  const key = (e)=>{ if(e.key==="Escape") setPicker(false); };
+  doc.__sePickerHandlers = {over, out, click, key};
   doc.addEventListener("mouseover", over, true);
   doc.addEventListener("mouseout", out, true);
   doc.addEventListener("click", click, true);
+  doc.addEventListener("keydown", key, true);
 }
 
 function selectPickerTarget(selector, el){
