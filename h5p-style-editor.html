@@ -344,7 +344,7 @@ function elementToSelector(el){
 function pickerElement(target, doc){
   if(!target || target.nodeType!==1 || target.closest(".__se-picker-tooltip")) return null;
   if(["STYLE","SCRIPT","NOSCRIPT"].includes(target.tagName)) return null;
-  return target.closest("html,body,*") || doc.body;
+  return target;
 }
 
 function pickerStyle(doc){
@@ -431,17 +431,18 @@ function selectPickerTarget(selector, el){
   const frameDoc = $("preview").contentDocument;
   let target = State.targets.find(t=>t.selector===selector);
   if(!target){
-    const computed = frameDoc.defaultView.getComputedStyle(el);
+    const view = frameDoc && frameDoc.defaultView;
+    const computed = view ? view.getComputedStyle(el) : null;
     target = {
       selector,
       count: 1,
-      existing: {
+      existing: computed ? {
         color: computed.color,
         backgroundColor: computed.backgroundColor,
         fontSize: computed.fontSize,
         fontFamily: computed.fontFamily,
         fontWeight: computed.fontWeight,
-      },
+      } : {},
     };
     State.targets.push(target);
   }
