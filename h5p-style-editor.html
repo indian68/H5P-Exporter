@@ -336,7 +336,8 @@ function uncamel(k){
 
 function elementToSelector(el){
   if(el.id) return "#"+el.id;
-  if(el.classList.length) return "."+el.classList[0];
+  const cls = Array.from(el.classList).find(c=>!c.startsWith("__se-"));
+  if(cls) return "."+cls;
   return el.tagName.toLowerCase();
 }
 
