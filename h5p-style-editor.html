@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>H5P / LUMI Style-Editor</title>
+<style>
+  :root{
+    --bg:#0f172a; --panel:#1e293b; --panel2:#334155; --text:#e2e8f0;
+    --muted:#94a3b8; --accent:#6366f1; --accent2:#8b5cf6; --ok:#22c55e; --warn:#f59e0b; --err:#ef4444;
+    --border:#475569;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);display:flex;flex-direction:column;height:100vh;overflow:hidden}
+  header{background:linear-gradient(90deg,var(--accent),var(--accent2));padding:14px 22px;display:flex;align-items:center;gap:16px;box-shadow:0 2px 12px rgba(0,0,0,.4);z-index:10}
+  header h1{font-size:18px;margin:0;font-weight:700;letter-spacing:.3px}
+  header .sub{font-size:12px;color:#e0e7ff;opacity:.9}
+  header .spacer{flex:1}
+  header button{background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.25);color:#fff;padding:8px 14px;border-radius:8px;cursor:pointer;font-size:13px;font-weight:600}
+  header button:hover{background:rgba(255,255,255,.28)}
+  header button:disabled{opacity:.4;cursor:not-allowed}
+
+  .layout{flex:1;display:flex;min-height:0}
+  /* Sidebar */
+  .sidebar{width:380px;min-width:380px;background:var(--panel);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
+  .sidebar-section{padding:14px 16px;border-bottom:1px solid var(--border)}
+  .sidebar-section h2{font-size:13px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin:0 0 10px}
+  .dropzone{border:2px dashed var(--border);border-radius:12px;padding:22px 16px;text-align:center;cursor:pointer;transition:.2s}
+  .dropzone:hover,.dropzone.drag{border-color:var(--accent);background:rgba(99,102,241,.08)}
+  .dropzone p{margin:0 0 4px;font-size:13px}
+  .dropzone .hint{font-size:11px;color:var(--muted)}
+  .dropzone input{display:none}
+  .paste-area{margin-top:10px}
+  .paste-area textarea{width:100%;height:60px;background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:8px;font-size:12px;resize:vertical;font-family:monospace}
+  .paste-area button{margin-top:6px;width:100%;background:var(--accent);border:none;color:#fff;padding:8px;border-radius:8px;cursor:pointer;font-size:13px;font-weight:600}
+  .paste-area button:hover{background:var(--accent2)}
+
+  .mode-tabs{display:flex;gap:6px;background:var(--bg);border-radius:8px;padding:4px}
+  .mode-tabs button{flex:1;background:transparent;border:none;color:var(--muted);padding:8px;border-radius:6px;cursor:pointer;font-size:12px;font-weight:600}
+  .mode-tabs button.active{background:var(--accent);color:#fff}
+
+  .controls-wrap{flex:1;overflow-y:auto;padding:14px 16px}
+  .target-card{background:var(--panel2);border:1px solid var(--border);border-radius:10px;margin-bottom:10px;overflow:hidden}
+  .target-card .tc-head{display:flex;align-items:center;gap:8px;padding:9px 12px;cursor:pointer;user-select:none}
+  .target-card .tc-head:hover{background:rgba(255,255,255,.04)}
+  .tc-sel{font-family:monospace;font-size:12px;color:#c7d2fe;font-weight:600;flex:1;word-break:break-all}
+  .tc-count{font-size:10px;color:var(--muted);background:var(--bg);padding:2px 7px;border-radius:10px}
+  .tc-toggle{color:var(--muted);font-size:10px}
+  .tc-body{display:none;padding:12px;border-top:1px solid var(--border);background:rgba(0,0,0,.12)}
+  .target-card.open .tc-body{display:block}
+  .target-card.open .tc-toggle{transform:rotate(90deg)}
+  .field{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:12px}
+  .field label{width:120px;color:var(--muted);flex-shrink:0}
+  .field input[type=color]{width:34px;height:30px;border:1px solid var(--border);border-radius:6px;background:none;cursor:pointer;padding:2px}
+  .field input[type=text],.field input[type=number],.field select{flex:1;background:var(--bg);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:6px 8px;font-size:12px}
+  .field input:disabled,.field select:disabled{opacity:.5}
+  .field .unit{color:var(--muted);font-size:11px}
+  .field .reset{background:none;border:none;color:var(--warn);cursor:pointer;font-size:11px;padding:2px 6px;border-radius:4px}
+  .field .reset:hover{background:rgba(245,158,11,.15)}
+  .field .chk{display:flex;align-items:center;gap:6px}
+  .field .chk input{width:auto}
+
+  .css-editor{background:var(--bg);border:1px solid var(--border);border-radius:8px;color:#e0e7ff;font-family:'Consolas',monospace;font-size:12px;padding:10px;width:100%;min-height:260px;resize:vertical;line-height:1.5;tab-size:2}
+  .css-editor:focus{outline:none;border-color:var(--accent)}
+  .btn{background:var(--accent);border:none;color:#fff;padding:8px 14px;border-radius:8px;cursor:pointer;font-size:13px;font-weight:600}
+  .btn:hover{background:var(--accent2)}
+  .btn.sec{background:var(--panel2)}
+  .btn.sec:hover{background:var(--border)}
+  .btn-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .empty-msg{color:var(--muted);font-size:13px;text-align:center;padding:30px 10px;line-height:1.6}
+
+  /* Preview */
+  .preview{flex:1;display:flex;flex-direction:column;min-width:0;background:#1a1a2e}
+  .preview-bar{display:flex;align-items:center;gap:10px;padding:8px 14px;background:var(--panel);border-bottom:1px solid var(--border)}
+  .preview-bar .label{font-size:12px;color:var(--muted);font-weight:600}
+  .preview-bar .filename{font-size:12px;color:#c7d2fe;font-family:monospace}
+  .preview-bar .spacer{flex:1}
+  .device-btn{background:var(--panel2);border:1px solid var(--border);color:var(--text);padding:6px 10px;border-radius:6px;cursor:pointer;font-size:11px}
+  .device-btn.active{background:var(--accent);border-color:var(--accent)}
+  .preview-frame-wrap{flex:1;overflow:hidden;position:relative;background:#2a2a3e}
+  iframe.preview-frame{width:100%;height:100%;border:none;background:#fff}
+
+  .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ok);color:#fff;padding:10px 20px;border-radius:8px;font-size:13px;font-weight:600;z-index:100;box-shadow:0 4px 16px rgba(0,0,0,.4);opacity:0;transition:.3s;pointer-events:none}
+  .toast.show{opacity:1}
+  .badge{display:inline-block;font-size:10px;padding:2px 7px;border-radius:10px;background:var(--accent);color:#fff;margin-left:6px}
+  .search-box{width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:7px 10px;font-size:12px;margin-bottom:10px}
+  .filter-chips{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px}
+  .filter-chips button{background:var(--panel2);border:1px solid var(--border);color:var(--muted);padding:4px 9px;border-radius:12px;cursor:pointer;font-size:11px}
+  .filter-chips button.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .hidden{display:none!important}
+  .switch{position:relative;width:38px;height:20px;flex-shrink:0}
+  .switch input{opacity:0;width:0;height:0}
+  .switch span{position:absolute;inset:0;background:var(--border);border-radius:20px;cursor:pointer;transition:.2s}
+  .switch span:before{content:"";position:absolute;height:14px;width:14px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s}
+  .switch input:checked+span{background:var(--ok)}
+  .switch input:checked+span:before{transform:translateX(18px)}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🎨 H5P / LUMI Style-Editor</h1>
+  <span class="sub">— HTML-Aussehen per CSS anpassen</span>
+  <span class="spacer"></span>
+  <button id="btnReset" disabled>Zurücksetzen</button>
+  <button id="btnDownload" disabled>⬇ Angepasste HTML herunterladen</button>
+</header>
+
+<div class="layout">
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-section">
+      <h2>1. HTML-Datei laden</h2>
+      <div class="dropzone" id="dropzone">
+        <p>📁 HTML-Datei hierher ziehen</p>
+        <span class="hint">oder klicken zum Auswählen (.html / .htm)</span>
+        <input type="file" id="fileInput" accept=".html,.htm,text/html">
+      </div>
+      <div class="paste-area">
+        <textarea id="pasteHtml" placeholder="…oder HTML-Code direkt hier einfügen"></textarea>
+        <button id="btnPaste">HTML aus Zwischenablage übernehmen</button>
+      </div>
+    </div>
+
+    <div class="sidebar-section" id="modeSection" style="display:none">
+      <h2>2. Bearbeitungsmodus</h2>
+      <div class="mode-tabs">
+        <button id="modeFields" class="active">Eingabefelder</button>
+        <button id="modeCss">CSS-Formular</button>
+      </div>
+    </div>
+
+    <div class="sidebar-section" id="filterSection" style="display:none">
+      <h2>Elemente filtern</h2>
+      <input class="search-box" id="searchBox" placeholder="Selektor suchen (z.B. button, h5p)…">
+      <div class="filter-chips" id="filterChips"></div>
+    </div>
+
+    <div class="controls-wrap" id="controlsWrap">
+      <div class="empty-msg">
+        Laden Sie eine HTML-Datei, um zu starten.<br><br>
+        Die Anwendung analysiert alle anpassbaren Elemente
+        (Klassen, IDs, Tags) und deren aktuelle Stile.
+        Anschließend können Farben, Schriften und Größen
+        bequem per Eingabefelder oder CSS-Formular geändert werden.
+      </div>
+    </div>
+  </aside>
+
+  <!-- PREVIEW -->
+  <main class="preview">
+    <div class="preview-bar">
+      <span class="label">Vorschau:</span>
+      <span class="filename" id="prevFilename">— keine Datei —</span>
+      <span class="spacer"></span>
+      <button class="device-btn active" data-w="100%">Desktop</button>
+      <button class="device-btn" data-w="768">Tablet</button>
+      <button class="device-btn" data-w="390">Mobil</button>
+    </div>
+    <div class="preview-frame-wrap">
+      <iframe class="preview-frame" id="preview" sandbox="allow-same-origin allow-scripts allow-forms allow-popups"></iframe>
+    </div>
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============================================================
+   H5P / LUMI Style-Editor – Kernlogik (clientseitig)
+   ============================================================ */
+
+const State = {
+  originalHtml: "",      // unveränderte Original-HTML
+  filename: "angepasst.html",
+  doc: null,             // geparstes Document
+  targets: [],           // erkannte anpassbare Ziele
+  overrides: {},         // sel => {prop: value}
+  mode: "fields",        // "fields" | "css"
+  activeFilter: "all",
+  search: "",
+};
+
+const PRESETS = {
+  fonts: ["(nicht ändern)","inherit","Arial, sans-serif","Helvetica, Arial, sans-serif","'Segoe UI', sans-serif","Verdana, Geneva, sans-serif","Georgia, 'Times New Roman', serif","'Times New Roman', Times, serif","'Courier New', Courier, monospace","'Trebuchet MS', sans-serif","Tahoma, Geneva, sans-serif","system-ui, sans-serif"],
+};
+
+const PROPS = [
+  {key:"color",          label:"Schriftfarbe",  type:"color",   css:"color"},
+  {key:"backgroundColor",label:"Hintergrund",   type:"color",   css:"background-color"},
+  {key:"fontSize",       label:"Schriftgröße",  type:"size",    css:"font-size"},
+  {key:"fontFamily",     label:"Schriftart",    type:"font",    css:"font-family"},
+  {key:"fontWeight",     label:"Schriftbreite", type:"weight",  css:"font-weight"},
+  {key:"borderColor",    label:"Rahmenfarbe",   type:"color",   css:"border-color"},
+  {key:"borderRadius",   label:"Abrundung",     type:"size",    css:"border-radius"},
+  {key:"padding",        label:"Innenabstand",  type:"size",    css:"padding"},
+  {key:"margin",         label:"Außenabstand",  type:"size",    css:"margin"},
+];
+
+const $ = (id) => document.getElementById(id);
+const toast = (msg) => { const t=$("toast"); t.textContent=msg; t.classList.add("show"); setTimeout(()=>t.classList.remove("show"),1800); };
+
+/* ---------- Datei laden ---------- */
+function handleFile(file){
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => loadHtml(e.target.result, file.name);
+  reader.readAsText(file);
+}
+
+function loadHtml(html, filename){
+  State.originalHtml = html;
+  State.filename = filename || "angepasst.html";
+  State.overrides = {};
+  $("prevFilename").textContent = State.filename;
+  parseAndAnalyze(html);
+  $("btnReset").disabled = false;
+  $("btnDownload").disabled = false;
+  $("modeSection").style.display = "";
+  $("filterSection").style.display = "";
+  toast("Datei analysiert: " + State.targets.length + " Elemente gefunden");
+}
+
+/* ---------- Analyse ---------- */
+function parseAndAnalyze(html){
+  const parser = new DOMParser();
+  State.doc = parser.parseFromString(html, "text/html");
+
+  // Bestehende CSS-Regeln aus <style>-Blöcken sammeln
+  const cssMap = collectExistingCss(State.doc);
+
+  // Selektor-Ziele sammeln
+  const seen = new Set();
+  const targets = [];
+  const counts = {};
+
+  // 1. Klassen
+  State.doc.querySelectorAll("[class]").forEach(el=>{
+    el.classList.forEach(c=>{
+      const sel = "."+c;
+      if(!seen.has(sel)){ seen.add(sel); targets.push(sel); }
+      counts[sel] = (counts[sel]||0)+1;
+    });
+  });
+  // 2. IDs
+  State.doc.querySelectorAll("[id]").forEach(el=>{
+    const sel = "#"+el.id;
+    if(!seen.has(sel)){ seen.add(sel); targets.push(sel); }
+    counts[sel] = (counts[sel]||0)+1;
+  });
+  // 3. Relevante Tags
+  const tags = ["body","h1","h2","h3","h4","p","a","button","input","label","span","div","table","th","td","img","ul","li","section","header","footer","nav"];
+  tags.forEach(t=>{
+    const els = State.doc.querySelectorAll(t);
+    if(els.length){
+      const sel = t;
+      if(!seen.has(sel)){ seen.add(sel); targets.push(sel); }
+      counts[sel] = (counts[sel]||0)+els.length;
+    }
+  });
+
+  // Mit vorhandenen CSS-Werten anreichern
+  State.targets = targets.map(sel=>{
+    const existing = cssMap[sel] || {};
+    return { selector: sel, count: counts[sel]||1, existing };
+  }).sort((a,b)=>{
+    // H5P-Klassen und häufige Elemente nach oben
+    const aw = (a.selector.startsWith(".h5p")?2:0) + (a.count>3?1:0);
+    const bw = (b.selector.startsWith(".h5p")?2:0) + (b.count>3?1:0);
+    return bw-aw || a.selector.localeCompare(b.selector);
+  });
+
+  renderFilters();
+  renderControls();
+  updatePreview();
+}
+
+function collectExistingCss(doc){
+  const map = {};
+  // Vereinfachter CSS-Parser für <style>-Inhalte
+  doc.querySelectorAll("style").forEach(style=>{
+    const text = style.textContent || "";
+    parseCssText(text, map);
+  });
+  // Auch style-Attribute der Elemente berücksichtigen (für inline-Stile)
+  doc.querySelectorAll("[style]").forEach(el=>{
+    const sel = elementToSelector(el);
+    if(!sel) return;
+    const inline = el.getAttribute("style")||"";
+    const obj = map[sel] || (map[sel] = {});
+    inline.split(";").forEach(d=>{
+      const [k,v] = d.split(":").map(s=>s&&s.trim());
+      if(k&&v) obj[camel(k)] = v;
+    });
+  });
+  return map;
+}
+
+function parseCssText(text, map){
+  // entfernt Kommentare
+  text = text.replace(/\/\*[\s\S]*?\*\//g,"");
+  const re = /([^{}]+)\{([^{}]*)\}/g;
+  let m;
+  while((m = re.exec(text))){
+    let selectors = m[1].trim();
+    const decl = m[2].trim();
+    const props = {};
+    decl.split(";").forEach(d=>{
+      const [k,v] = d.split(":").map(s=>s&&s.trim());
+      if(k&&v) props[camel(k)] = v;
+    });
+    selectors.split(",").forEach(s=>{
+      s = s.trim();
+      if(!s) return;
+      const obj = map[s] || (map[s] = {});
+      Object.assign(obj, props);
+    });
+  }
+}
+
+function camel(k){
+  return k.replace(/-([a-z])/g,(_,c)=>c.toUpperCase());
+}
+function uncamel(k){
+  return k.replace(/([A-Z])/g,"-$1").toLowerCase();
+}
+
+function elementToSelector(el){
+  if(el.id) return "#"+el.id;
+  if(el.classList.length) return "."+el.classList[0];
+  return el.tagName.toLowerCase();
+}
+
+/* ---------- Filter-Chips ---------- */
+function renderFilters(){
+  const cats = {all:"Alle",h5p:"H5P-Klassen",tag:"HTML-Tags",cls:"Klassen",id:"IDs"};
+  const wrap = $("filterChips");
+  wrap.innerHTML = "";
+  Object.entries(cats).forEach(([k,label])=>{
+    const b = document.createElement("button");
+    b.textContent = label;
+    b.dataset.cat = k;
+    if(k===State.activeFilter) b.classList.add("active");
+    b.onclick = ()=>{ State.activeFilter=k; renderFilters(); renderControls(); };
+    wrap.appendChild(b);
+  });
+}
+
+function matchFilter(t){
+  if(State.activeFilter==="all") return true;
+  if(State.activeFilter==="h5p") return t.selector.startsWith(".h5p");
+  if(State.activeFilter==="tag") return !t.selector.startsWith(".") && !t.selector.startsWith("#");
+  if(State.activeFilter==="cls") return t.selector.startsWith(".");
+  if(State.activeFilter==="id") return t.selector.startsWith("#");
+  return true;
+}
+function matchSearch(t){
+  if(!State.search) return true;
+  return t.selector.toLowerCase().includes(State.search.toLowerCase());
+}
+
+/* ---------- Steuerungs-UI ---------- */
+function renderControls(){
+  const wrap = $("controlsWrap");
+  wrap.innerHTML = "";
+  if(State.mode==="fields") renderFieldsMode(wrap);
+  else renderCssMode(wrap);
+}
+
+function renderFieldsMode(wrap){
+  const list = State.targets.filter(t=>matchFilter(t)&&matchSearch(t));
+  if(!list.length){
+    wrap.innerHTML = '<div class="empty-msg">Keine Elemente für diesen Filter.</div>';
+    return;
+  }
+  list.forEach(t=>{
+    const card = document.createElement("div");
+    card.className = "target-card";
+    const hasH5p = t.selector.startsWith(".h5p");
+    const head = document.createElement("div");
+    head.className = "tc-head";
+    head.innerHTML = `<span class="tc-toggle">▶</span>
+      <span class="tc-sel">${escapeHtml(t.selector)}</span>
+      <span class="tc-count">${t.count}×</span>`;
+    head.onclick = ()=>card.classList.toggle("open");
+
+    const body = document.createElement("div");
+    body.className = "tc-body";
+
+    PROPS.forEach(p=>{
+      const cur = t.existing[p.key] || "";
+      const ov = State.overrides[t.selector] && State.overrides[t.selector][p.key];
+      const field = document.createElement("div");
+      field.className = "field";
+      const id = "f_"+t.selector+"_"+p.key;
+
+      let inputHtml = "";
+      if(p.type==="color"){
+        const v = ov||cur;
+        inputHtml = `<input type="color" id="${id}" data-sel="${escapeAttr(t.selector)}" data-key="${p.key}" value="${toHex(v)}" ${v?"":"disabled"}>
+                    <input type="text" id="${id}_t" value="${escapeAttr(v)}" placeholder="—">
+                    <button class="reset" data-sel="${escapeAttr(t.selector)}" data-key="${p.key}">✕</button>`;
+      } else if(p.type==="size"){
+        const m = (ov||cur||"").match(/^([\d.]+)\s*(px|em|rem|%|pt|vw)?/);
+        const num = m?m[1]:"";
+        const unit = m&&m[2]?m[2]:"px";
+        inputHtml = `<input type="number" step="0.5" id="${id}" data-sel="${escapeAttr(t.selector)}" data-key="${p.key}" value="${escapeAttr(num)}" placeholder="—">
+                    <select id="${id}_u" data-sel="${escapeAttr(t.selector)}" data-key="${p.key}" data-unit="1">
+                      ${["px","em","rem","%","pt","vw"].map(u=>`<option ${u===unit?"selected":""}>${u}</option>`).join("")}
+                    </select>
+                    <button class="reset" data-sel="${escapeAttr(t.selector)}" data-key="${p.key}">✕</button>`;
+      } else if(p.type==="font"){
+        const v = ov||cur;
+        inputHtml = `<select id="${id}" data-sel="${escapeAttr(t.selector)}" data-key="${p.key}">
+                      ${PRESETS.fonts.map(f=>`<option value="${escapeAttr(f)}" ${f===v?"selected":""}>${escapeHtml(f)}</option>`).join("")}
+                    </select>
+                    <button class="reset" data-sel="${escapeAttr(t.selector)}" data-key="${p.key}">✕</button>`;
+      } else if(p.type==="weight"){
+        const v = ov||cur;
+        inputHtml = `<select id="${id}" data-sel="${escapeAttr(t.selector)}" data-key="${p.key}">
+                      ${["(nicht ändern)","normal","bold","100","300","400","500","600","700","900"].map(w=>`<option ${w===v?"selected":""}>${w}</option>`).join("")}
+                    </select>
+                    <button class="reset" data-sel="${escapeAttr(t.selector)}" data-key="${p.key}">✕</button>`;
+      }
+
+      field.innerHTML = `<label>${p.label}</label>${inputHtml}`;
+      body.appendChild(field);
+    });
+
+    card.appendChild(head);
+    card.appendChild(body);
+    wrap.appendChild(card);
+  });
+
+  // Event-Listener
+  wrap.querySelectorAll("input,select").forEach(el=>{
+    el.addEventListener("input", onFieldChange);
+    el.addEventListener("change", onFieldChange);
+  });
+  wrap.querySelectorAll(".reset").forEach(b=>{
+    b.onclick = (e)=>{
+      e.stopPropagation();
+      const sel = b.dataset.sel, key = b.dataset.key;
+      if(State.overrides[sel]) delete State.overrides[sel][key];
+      renderControls();
+      updatePreview();
+    };
+  });
+
+  // Color-Text-Sync
+  wrap.querySelectorAll('input[type=color]').forEach(c=>{
+    const txt = document.getElementById(c.id+"_t");
+    if(txt){
+      c.oninput = ()=>{ txt.value = c.value; };
+      txt.oninput = ()=>{ if(/^#?[0-9a-fA-F]{6}$/.test(txt.value)){ c.value = txt.value.startsWith("#")?txt.value:"#"+txt.value; } };
+    }
+  });
+}
+
+function onFieldChange(e){
+  const el = e.target;
+  const sel = el.dataset.sel, key = el.dataset.key;
+  if(!sel||!key) return;
+  State.overrides[sel] = State.overrides[sel] || {};
+
+  if(el.dataset.unit){
+    const num = document.getElementById(el.id.replace("_u","")).value;
+    if(!num){ delete State.overrides[sel][key]; }
+    else State.overrides[sel][key] = num + el.value;
+  } else if(el.type==="color"){
+    State.overrides[sel][key] = el.value;
+  } else {
+    const v = el.value;
+    if(!v || v==="(nicht ändern)" || v==="inherit" && key==="fontFamily" && false){
+      if(v==="(nicht ändern)") delete State.overrides[sel][key];
+      else State.overrides[sel][key] = v;
+    } else {
+      State.overrides[sel][key] = v;
+    }
+  }
+  updatePreview();
+}
+
+/* ---------- CSS-Formular-Modus ---------- */
+function renderCssMode(wrap){
+  const list = State.targets.filter(t=>matchFilter(t)&&matchSearch(t));
+  if(!list.length){
+    wrap.innerHTML = '<div class="empty-msg">Keine Elemente für diesen Filter.</div>';
+    return;
+  }
+  // CSS-Template mit vorhandenen Werten als Kommentare generieren
+  let css = "/* === Vom Style-Editor generiertes CSS ===\n   Tragen Sie hier Werte ein. Leer lassen = nicht ändern. */\n\n";
+  list.slice(0,40).forEach(t=>{
+    css += `/* ${t.count}× Vorkommen */\n${t.selector} {\n`;
+    PROPS.forEach(p=>{
+      const cur = t.existing[p.key] || "";
+      css += `  ${p.css}: ${cur?cur+" /* aktuell */":""};\n`;
+    });
+    css += "}\n\n";
+  });
+
+  wrap.innerHTML = `
+    <div class="field" style="margin-bottom:8px">
+      <label style="width:auto">CSS-Code:</label>
+    </div>
+    <textarea class="css-editor" id="cssEditor" spellcheck="false"></textarea>
+    <div class="btn-row">
+      <button class="btn" id="btnApplyCss">✓ Anwenden & Vorschau aktualisieren</button>
+      <button class="btn sec" id="btnGenCss">Aus Eingabefeldern neu generieren</button>
+    </div>
+    <p style="font-size:11px;color:var(--muted);margin-top:8px;line-height:1.5">
+      Tipp: Dieser Modus zeigt vorgefertigten CSS-Code. Sie können Werte direkt
+      eintragen oder ändern und mit „Anwenden“ die Vorschau aktualisieren.
+      Die Änderungen werden beim Download als zusätzlicher &lt;style&gt;-Block
+      in die HTML-Datei eingefügt.
+    </p>`;
+  $("cssEditor",wrap).value = css;
+  document.getElementById("cssEditor").value = css;
+  document.getElementById("btnApplyCss").onclick = ()=>{
+    State.cssText = document.getElementById("cssEditor").value;
+    updatePreview();
+    toast("CSS angewendet");
+  };
+  document.getElementById("btnGenCss").onclick = ()=>{
+    // Aus aktuellen Overrides + Existing generieren
+    let c = "/* Generiert aus aktuellen Werten */\n\n";
+    Object.keys(State.overrides).forEach(sel=>{
+      const o = State.overrides[sel];
+      if(!Object.keys(o).length) return;
+      c += `${sel} {\n`;
+      PROPS.forEach(p=>{
+        if(o[p.key]) c += `  ${p.css}: ${o[p.key]};\n`;
+      });
+      c += "}\n\n";
+    });
+    if(!Object.keys(State.overrides).length) c += "/* Noch keine Änderungen vorgenommen. */";
+    document.getElementById("cssEditor").value = c;
+    toast("CSS aus Eingabefeldern generiert");
+  };
+}
+
+/* ---------- Override-CSS erzeugen ---------- */
+function buildOverrideCss(){
+  // Wenn CSS-Modus aktiv und Text vorhanden, diesen nehmen
+  if(State.mode==="css" && State.cssText){
+    return State.cssText;
+  }
+  let css = "/* === Style-Editor Überschreibungen === */\n";
+  let any = false;
+  Object.keys(State.overrides).forEach(sel=>{
+    const o = State.overrides[sel];
+    const keys = Object.keys(o).filter(k=>o[k]);
+    if(!keys.length) return;
+    any = true;
+    css += `${sel} {\n`;
+    PROPS.forEach(p=>{
+      if(o[p.key]) css += `  ${p.css}: ${o[p.key]} !important;\n`;
+    });
+    css += "}\n";
+  });
+  return any?css:"";
+}
+
+/* ---------- Vorschau ---------- */
+function updatePreview(){
+  if(!State.originalHtml) return;
+  let html = State.originalHtml;
+  const overrideCss = buildOverrideCss();
+  if(overrideCss){
+    const styleTag = `<style id="style-editor-overrides">\n${overrideCss}\n</style>`;
+    if(/<\/head>/i.test(html)){
+      html = html.replace(/<\/head>/i, styleTag+"</head>");
+    } else if(/<body[^>]*>/i.test(html)){
+      html = html.replace(/<body([^>]*)>/i, "<body$1>"+styleTag);
+    } else {
+      html = styleTag + html;
+    }
+  }
+  const frame = $("preview");
+  frame.srcdoc = html;
+}
+
+/* ---------- Download ---------- */
+function downloadHtml(){
+  let html = State.originalHtml;
+  const overrideCss = buildOverrideCss();
+  if(overrideCss){
+    const styleTag = `<style id="style-editor-overrides">\n${overrideCss}\n</style>`;
+    if(/<\/head>/i.test(html)) html = html.replace(/<\/head>/i, styleTag+"</head>");
+    else if(/<body[^>]*>/i.test(html)) html = html.replace(/<body([^>]*)>/i, "<body$1>"+styleTag);
+    else html = styleTag + html;
+  }
+  // Backend nutzt POST JSON; hier direkter Client-Download
+  const blob = new Blob([html], {type:"text/html;charset=utf-8"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = State.filename.endsWith(".html")?State.filename:State.filename+".html";
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  toast("HTML-Datei heruntergeladen");
+}
+
+/* ---------- Hilfsfunktionen ---------- */
+function toHex(color){
+  if(!color) return "#000000";
+  if(color.startsWith("#") && color.length===7) return color;
+  // named / rgb -> Canvas-Trick
+  const ctx = document.createElement("canvas").getContext("2d");
+  ctx.fillStyle = "#000000";
+  ctx.fillStyle = color;
+  const c = ctx.fillStyle;
+  if(typeof c === "string" && c.startsWith("#")) return c;
+  // rgb-Auflösung
+  const m = color.match(/rgba?\(([^)]+)\)/);
+  if(m){
+    const parts = m[1].split(",").map(s=>parseInt(s.trim()));
+    return "#" + parts.slice(0,3).map(n=>n.toString(16).padStart(2,"0")).join("");
+  }
+  return "#000000";
+}
+function escapeHtml(s){return String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]))}
+function escapeAttr(s){return String(s).replace(/"/g,"&quot;")}
+
+/* ---------- Events ---------- */
+$("fileInput").addEventListener("change", e=>handleFile(e.target.files[0]));
+const dz = $("dropzone");
+dz.addEventListener("click", ()=>$("fileInput").click());
+dz.addEventListener("dragover", e=>{e.preventDefault();dz.classList.add("drag")});
+dz.addEventListener("dragleave", ()=>dz.classList.remove("drag"));
+dz.addEventListener("drop", e=>{e.preventDefault();dz.classList.remove("drag");const f=e.dataTransfer.files[0];if(f)handleFile(f)});
+
+$("btnPaste").addEventListener("click", ()=>{
+  const v = $("pasteHtml").value.trim();
+  if(!v){ toast("Bitte HTML einfügen"); return; }
+  loadHtml(v, "eingefuegt.html");
+});
+
+$("modeFields").addEventListener("click", ()=>{State.mode="fields";$("modeFields").classList.add("active");$("modeCss").classList.remove("active");renderControls();updatePreview()});
+$("modeCss").addEventListener("click", ()=>{State.mode="css";$("modeCss").classList.add("active");$("modeFields").classList.remove("active");renderControls();updatePreview()});
+
+$("searchBox").addEventListener("input", e=>{State.search=e.target.value;renderControls()});
+
+$("btnReset").addEventListener("click", ()=>{
+  State.overrides = {}; State.cssText = "";
+  renderControls(); updatePreview();
+  toast("Alle Änderungen zurückgesetzt");
+});
+$("btnDownload").addEventListener("click", downloadHtml);
+
+document.querySelectorAll(".device-btn").forEach(b=>{
+  b.onclick = ()=>{
+    document.querySelectorAll(".device-btn").forEach(x=>x.classList.remove("active"));
+    b.classList.add("active");
+    const w = b.dataset.w;
+    $("preview").style.width = w==="100%"?"100%":w+"px";
+    $("preview").style.margin = w==="100%"?"0":"0 auto";
+    $("preview").style.boxShadow = w==="100%"?"none":"0 0 0 1px #000";
+  };
+});
+</script>
+</body>
+</html>
